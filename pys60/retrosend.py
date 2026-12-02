@@ -100,7 +100,7 @@ import struct
 #@INLINE media.py
 from media import read_id3, video_info, human_duration
 
-VERSION = u"1.2.2"  # single source of truth: build_sis.sh reads this
+VERSION = u"1.2.4"  # single source of truth: build_sis.sh reads this
 API = "/api/localsend/v2/"
 MULTICAST = "224.0.0.167"
 DEFAULT_PORT = 53317
@@ -646,6 +646,12 @@ class HttpRequest:
             self.ev.log(u"-> POST %s:%d %s" % (to_u(self.host), self.port,
                                            to_u(self.path.split("?")[0])))
         self.net.connect(self.host, self.port, self.connected, self.fail)
+        # a firewall that silently drops packets would leave connect() hanging
+        self.net.later(12, self.connect_timeout)
+
+    def connect_timeout(self):
+        if not self.finished and self.conn is None:
+            self.fail(u"No answer (a firewall on that device may be blocking port %d)" % self.port)
 
     def cancel(self):
         self.fail("Cancelled")
@@ -2558,8 +2564,9 @@ class App:
         elif what == 1:
             self.choose_target(items)
         else:
-            self.finished(u"Sending failed: " + to_u(msg) + u"\nIs LocalSend open on " +
-                          dev["alias"] + u" with Encryption off?")
+            self.finished(u"Sending failed: " + to_u(msg) + u"\nOn " + dev["alias"] +
+                          u": LocalSend must be open with Encryption off (restart it after "
+                          u"changing), and its firewall must allow port 53317.")
 
     def cancel_send(self):
         if self.client is not None:
@@ -2643,6 +2650,13 @@ class App:
                      u"Same Wi-Fi as this phone. If this phone is not listed there, "
                      u"use Add by IP here with the IP shown in LocalSend.", "info")
 
+    def pc_help(self):
+        appuifw.note(u"Can't send to a PC? On the PC: 1) LocalSend > Settings > Encryption OFF, "
+                     u"then close and reopen LocalSend. 2) Allow port 53317 in the firewall: "
+                     u"Linux: sudo ufw allow from 192.168.1.0/24 to any port 53317 "
+                     u"(use your own Wi-Fi range). Windows: allow LocalSend on Private networks. "
+                     u"3) Same Wi-Fi, no guest/isolated network.", "info")
+
     def welcome(self):
         self.cfg["welcomed"] = 1
         self.save_cfg()
@@ -2680,6 +2694,7 @@ class App:
                             (u"Device name", self.rename),
                             (u"Change Wi-Fi", self.change_ap),
                             (u"Help", self.help),
+                            (u"Can't send to a PC?", self.pc_help),
                             (u"Exit", self.exit)]
         if not self.tabs:
             self.main_menu = [(u"Send tab", self.show_send_tab),

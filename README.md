@@ -157,6 +157,7 @@ Use **Options → Exit**. On S60 the red key only hides an app. If RetroSend say
 | Problem | Fix |
 |---|---|
 | Other device not found | LocalSend open? **Encryption off**? Same Wi-Fi? Try *Scan again*, or *Enter IP address*. |
+| Phone finds the PC but sending to it fails or times out | The PC is blocking the phone. In LocalSend set **Encryption off** and **restart LocalSend** (the setting only applies at start). Allow port **53317** in the firewall: Linux `sudo ufw allow from 192.168.1.0/24 to any port 53317` (use your own Wi-Fi range), Windows: allow LocalSend on *Private* networks. The app also explains this under **Options → Can't send to a PC?** |
 | Phone not found by the other device | In LocalSend, add the N79 manually with the IP shown on RetroSend's Receive tab. |
 | "Create WLAN connection in offline mode?" | The phone is in the **Offline** profile. Answer Yes, or switch to **General**. |
 | App pauses 1-2 s at start | That's the phone starting Wi-Fi (a blocking system call). Normal. |
