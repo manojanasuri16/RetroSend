@@ -172,7 +172,13 @@ class Picker:
             appuifw.note(u"Select a folder first (not ..).", "info")
             return
         top = self.path + e[1] + "\\"
-        stack = [(top, to_u(e[1]) + u"/")]
+        count = self.walk(top, to_u(e[1]) + u"/")
+        appuifw.note(u"Marked %d file(s) in %s" % (count, to_u(e[1])), "info")
+        self.update_menu()
+        self.redraw(None)
+
+    def walk(self, top, prefix):
+        stack = [(top, prefix)]
         count = 0
         while stack and count < 500:
             d, prefix = stack[0]
@@ -192,9 +198,7 @@ class Picker:
                     self.marked[full] = 1
                     self.names[full] = prefix + to_u(n)
                     count = count + 1
-        appuifw.note(u"Marked %d file(s) in %s" % (count, to_u(e[1])), "info")
-        self.update_menu()
-        self.redraw(None)
+        return count
 
     # ---- folder contents
 

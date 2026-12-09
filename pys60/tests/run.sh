@@ -19,5 +19,9 @@ python3 tools/check_py22.py webshare.py
 "$PY2" -u tests/test_web_routing.py
 "$PY2" -u tests/test_sendflow.py
 python3 tools/check_py22.py transfer.py
+python3 tools/check_py22.py hub.py
+"$PY2" tests/test_hub.py
 "$PY2" tests/test_transfer.py
 "$PY2" tests/test_starter.py
+"$PY2" tests/test_touch.py
+"$PY2" tests/test_touch20.py

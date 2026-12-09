@@ -14,7 +14,7 @@ os.chdir(app)
 sys.path[:0] = [os.path.join(HERE, "fake_s60"), app]
 execfile("default.py", {"__name__": "__main__"})
 import rs_app
-need = ["Picker", "PhotoGrid", "WebShare", "TransferScreen", "read_id3", "exif_thumb", "App"]
+need = ["Picker", "PhotoGrid", "WebShare", "TransferScreen", "Hub", "read_id3", "exif_thumb", "App"]
 missing = [n for n in need if not hasattr(rs_app, n)]
 log = open("E:\\retrosend_log.txt").read() if os.path.exists("E:\\retrosend_log.txt") else ""
 fails = []

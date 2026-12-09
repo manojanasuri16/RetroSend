@@ -16,3 +16,6 @@ retrosend.cfg
 # native build output
 native/out/
 native/build.log
+# third-party PyS60 2.0 binaries (see tools/pys60-2.0/README.md for sources + sha256)
+tools/pys60-2.0/dl/
+tools/pys60-2.0/templates/*.exe

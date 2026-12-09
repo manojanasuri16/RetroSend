@@ -8,6 +8,14 @@
 # Run ../tools/setup.sh once first to download the tools.
 set -e
 cd "$(dirname "$0")"
+# PYS60=2 builds for Python for S60 2.0 (Python 2.5 runtime, touch events)
+# into dist/RetroSend_pys60_2.sis; see ../tools/pys60-2.0/README.md.
+OUTNAME=RetroSend.sis
+if [ "$PYS60" = 2 ]; then
+  export PYS60_2_TEMPLATES="$(pwd)/../tools/pys60-2.0/templates"
+  [ -f "$PYS60_2_TEMPLATES/python_ui.exe" ] || { echo "missing $PYS60_2_TEMPLATES/python_ui.exe"; exit 1; }
+  OUTNAME=RetroSend_pys60_2.sis
+fi
 PY=../tools/mamba/py27/bin/python2
 ENS=../tools/ensymble/src/ensymble.py
 RUNTIME=../phone-installs/PythonForS60_1_4_5_3rdEd.sis
@@ -61,12 +69,14 @@ for f in build/app/*.py; do python3 tools/check_py22.py "$f" >/dev/null; done
 # Memory card or phone memory: retrosend_rscfix.exe, run once by the installer,
 # puts appuifw's resource file on the app's drive (see rscfix/README.md).
 EXTRAS=""
-if [ -f ../native/out/retrosend_rscfix.exe ]; then
+if [ "$PYS60" != 2 ] && [ -f ../native/out/retrosend_rscfix.exe ]; then
   mkdir -p build/app/root/sys/bin build/app/root/resource/retrosend
   cp ../native/out/retrosend_rscfix.exe build/app/root/sys/bin/
   cp rscfix/appuifwmodule.rsc build/app/root/resource/retrosend/
   EXTRAS="--extrasdir=root"
   echo "including retrosend_rscfix.exe (any-drive install)"
+elif [ "$PYS60" = 2 ]; then
+  echo "PyS60 2.0: no rscfix (the runtime ships its own appuifw resource)"
 else
   echo "WARNING: ../native/out/retrosend_rscfix.exe not built (native/build.sh):"
   echo "         the app will only start on the same drive as Python for S60"
@@ -76,14 +86,14 @@ $PY tools/py2sis_rscfix.py "$(dirname $ENS)" --uid=0xE7A3D5C1 --appname=RetroSen
   --caption=RetroSend --shortcaption=RetroSend --vendor=RetroSend --icon=icon.svg \
   --caps=NetworkServices+LocalServices+ReadUserData+WriteUserData+UserEnvironment \
   --heapsize=4k,8M --cert=cert/retrosend_cert.pem --privkey=cert/retrosend_key.pem \
-  $EXTRAS build/app dist/RetroSend.sis </dev/null >build/py2sis.log
+  $EXTRAS build/app dist/$OUTNAME </dev/null >build/py2sis.log
 grep "rscfix" build/py2sis.log || true
-echo "built dist/RetroSend.sis"
+echo "built dist/$OUTNAME"
 
 # The combined package is off by default: it registers the Python runtime as
 # part of RetroSend, so installing the app-only package over it (or removing
 # RetroSend) removes Python too and every Python app stops opening.
-if [ "$MERGE" = 1 ] && [ -f "$RUNTIME" ]; then
+if [ "$MERGE" = 1 ] && [ "$PYS60" != 2 ] && [ -f "$RUNTIME" ]; then
   $PY $ENS mergesis --cert=cert/retrosend_cert.pem --privkey=cert/retrosend_key.pem \
     dist/RetroSend.sis "$RUNTIME" dist/RetroSend_with_Python.sis </dev/null >build/mergesis.log
   echo "built dist/RetroSend_with_Python.sis"

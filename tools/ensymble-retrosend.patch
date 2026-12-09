@@ -1,3 +1,51 @@
+diff --git a/ensymble/actions/py2sis.py b/ensymble/actions/py2sis.py
+index dc4d75f..150a297 100644
+--- a/ensymble/actions/py2sis.py
++++ b/ensymble/actions/py2sis.py
+@@ -672,21 +672,37 @@ def run(pgmname, argv):
+             sw.addfile(string, targetfile, capabilities = filecapmask)
+             del string
+ 
++    # RetroSend patch: PYS60_2_TEMPLATES=<dir> makes a Python for S60 2.0
++    # (Python 2.5) package: runtime 0x20022ee8 2.0.0 "Python runtime", the
++    # python_ui.exe stub and launcher.py from <dir> (used as data only), and
++    # both the S60 3rd and 5th Edition platform UIDs (as the 2.0 ensymble does).
++    pys60_2 = os.environ.get("PYS60_2_TEMPLATES")
++    if pys60_2:
++        sw.addfile(open(os.path.join(pys60_2, "launcher.py"), "rb").read(),
++                   "%s:\\private\\%08x\\launcher.py" % (drive, uid3))
++
+     # Add target device dependency.
+     sw.addtargetdevice(0x101f7961L, (0, 0, 0), None,
+                        ["Series60ProductID"] * numlang)
+-
+-    # Add "Python for S60" dependency, version 1.4.0 onwards.
+-    # NOTE: Previous beta versions of Python for S60 had a
+-    # different UID3 (0xf0201510).
+-    sw.adddependency(0x2000b1a0L, (1, 4, 0), None,
+-                     ["Python for S60"] * numlang)
++    if pys60_2:
++        sw.addtargetdevice(0x1028315fL, (0, 0, 0), None,
++                           ["Series60ProductID"] * numlang)
++        sw.adddependency(0x20022ee8L, (2, 0, 0), None,
++                         ["Python runtime"] * numlang)
++    else:
++        # Add "Python for S60" dependency, version 1.4.0 onwards.
++        # NOTE: Previous beta versions of Python for S60 had a
++        # different UID3 (0xf0201510).
++        sw.adddependency(0x2000b1a0L, (1, 4, 0), None,
++                         ["Python for S60"] * numlang)
+ 
+     # Add certificate.
+     sw.addcertificate(privkeydata, certdata, passphrase)
+ 
+     # Generate an EXE stub and add it to the SIS object.
+     string = execstubdata.decode("base-64")
++    if pys60_2:
++        string = open(os.path.join(pys60_2, "python_ui.exe"), "rb").read()
+     string = symbianutil.e32imagecrc(string, uid3, uid3, None,
+                                      heapsizemin, heapsizemax, capmask)
+     if runinstall:
 diff --git a/ensymble/utils/cryptutil.py b/ensymble/utils/cryptutil.py
 index 73cad46..b156849 100644
 --- a/ensymble/utils/cryptutil.py

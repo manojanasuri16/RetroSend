@@ -12,7 +12,7 @@ UID = "e7a3d5c1"
 
 
 def _log(msg):
-    for d in ["E:\\", "C:\\Data\\", "C:\\"]:
+    for d in ["E:\\", "C:\\Data\\", "C:\\"]:  # E: is mass memory on the 808
         try:
             f = open(d + "retrosend_log.txt", "a")
             f.write(msg + "\n")
@@ -26,7 +26,7 @@ _log("")
 _log("== starter running, python " + sys.version.split(" ")[0])
 
 _here = None
-for _drive in ["C", "E"]:
+for _drive in ["C", "E", "F"]:
     _p = _drive + ":\\private\\" + UID + "\\"
     if os.path.exists(_p + "rs_app.py"):
         _here = _p
@@ -54,7 +54,7 @@ def _fail(where):
 
 _ok = 1
 # load the helper modules one by one, so the log shows which one fails
-for _m in ["media", "picker", "grid", "webshare", "transfer"]:
+for _m in ["media", "picker", "grid", "webshare", "transfer", "hub"]:
     if _ok:
         _log("starter: loading " + _m)
         try:

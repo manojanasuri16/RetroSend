@@ -226,6 +226,11 @@ class TransferScreen:
                    (x + 6, y), (x + 6, y + 11), (x, y + 11)]
         c.polygon(pts, fill=WHITE, outline=WHITE)
 
+    def hint(self, keys, touch):
+        if getattr(self.app, "touch", 0):
+            return touch
+        return keys
+
     def draw(self, c):
         w, h = self.size()
         cols = (w - 16) / 6
@@ -288,7 +293,8 @@ class TransferScreen:
             c.text((8, y), sp, fill=TEXT, font="dense")
         # footer hint
         c.rectangle((0, h - 18, w, h), fill=LIGHT)
-        c.text((6, h - 5), clip(u"Options: Cancel   Right: Hide", cols), fill=GREY,
+        c.text((6, h - 5), clip(self.hint(u"Options: Cancel   Right: Hide",
+                              u"Options: Cancel   Back: Hide"), cols), fill=GREY,
                font="dense")
 
     def draw_result(self, c, w, h, cols):
@@ -306,4 +312,4 @@ class TransferScreen:
             c.text((8, y), line, fill=TEXT, font="dense")
             y = y + 15
         c.rectangle((0, h - 18, w, h), fill=LIGHT)
-        c.text((6, h - 5), u"Centre: OK", fill=GREY, font="dense")
+        c.text((6, h - 5), self.hint(u"Centre: OK", u"Options: OK"), fill=GREY, font="dense")

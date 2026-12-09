@@ -13,6 +13,14 @@ RetroSend speaks the LocalSend v2 protocol, so the other device just runs the no
 
 ---
 
+## Nokia 808 PureView (Belle), untested
+
+Home screen is a device hub (tap a device, then what to send). Taps need Python for S60 2.0 (1.4.5 sends no touch events); with 1.4.5 use keys or Options.
+
+Same .sis; needs Python for S60 1.4.5. Touch screens use the phone's own lists to pick
+files (no thumbnails). Without custom firmware, install RetroSend on the same drive as
+Python.
+
 ## Contents
 
 - [Features](#features)

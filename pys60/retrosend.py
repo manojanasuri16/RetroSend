@@ -73,7 +73,10 @@ try:
     import time
     import random
     import types
-    import socket
+    try:
+        import btsocket as socket  # Python for S60 2.0: the Symbian sockets
+    except ImportError:
+        import socket              # Python for S60 1.4.5
     boot_log("imports ok")
 except:
     show_crash("imports")
@@ -100,7 +103,7 @@ import struct
 #@INLINE media.py
 from media import read_id3, video_info, human_duration
 
-VERSION = u"1.2.4"  # single source of truth: build_sis.sh reads this
+VERSION = u"1.4.1"  # single source of truth: build_sis.sh reads this
 API = "/api/localsend/v2/"
 MULTICAST = "224.0.0.167"
 DEFAULT_PORT = 53317
@@ -1496,7 +1499,9 @@ import grid as _gr; _gr.__dict__.update(globals()); PhotoGrid = _gr.PhotoGrid
 #@INLINE webshare.py
 import webshare as _ws; _ws.__dict__.update(globals()); WebShare = _ws.WebShare
 #@INLINE transfer.py
-import transfer as _tr; _tr.__dict__.update(globals()); TransferScreen = _tr.TransferScreen
+import transfer as _tr; _tr.__dict__.update(globals()); TransferScreen = _tr.TransferScreen; wrap_text = _tr.wrap_text
+#@INLINE hub.py
+import hub as _hb; _hb.__dict__.update(globals()); Hub = _hb.Hub
 
 
 def entry_rows(entries):
@@ -1547,6 +1552,21 @@ def s60_platform():
     return u"S60 %d.%d" % (major, minor)
 
 
+def touch_screen():
+    """True on S60 5th Edition / Symbian^3 / Belle screens (360 px or more on
+    the short side; S60 3rd Edition phones stop at 352). Python for S60 1.4.5
+    gives a Canvas no touch events, so these use the phone's own lists."""
+    try:
+        return appuifw.touch_enabled()  # Python for S60 2.0 knows
+    except:
+        pass
+    try:
+        w, h = sysinfo.display_pixels()
+        return min(w, h) >= 360
+    except:
+        return 0
+
+
 class App:
     """The user interface. Single-threaded: network events arrive as callbacks."""
     def __init__(self):
@@ -1565,6 +1585,9 @@ class App:
         self.apo = None
         self.listbox = None
         self.picker = None
+        self.touch = touch_screen()
+        self.hub = None
+        self.target_dev = None  # device chosen on the hub: sends go straight to it
         self.verified = {}     # fingerprint -> IP confirmed this session
         self.loc = None        # the UDP address search in progress
         self.loc_queue = []    # devices waiting to be located
@@ -1766,6 +1789,9 @@ class App:
                        answer=answer: self.ask_now(dev, files, total, answer))
 
     def ask_now(self, dev, files, total, answer):
+        if self.hub is not None and self.hub.visible():
+            self.hub.show_incoming(dev, files, total, answer)
+            return
         names = []
         for f in files[:4]:
             names.append(to_u(jget(f, u"fileName", u"")))
@@ -2263,6 +2289,10 @@ class App:
         self.choose_target([make_file_item(path, name)])
 
     def refresh(self):
+        if self.hub is not None:
+            self.hub.set_menu()
+            self.hub.redraw(None)
+            return
         if self.listbox is None:
             return
         if self.tab == 0:
@@ -2309,11 +2339,14 @@ class App:
 
     def pick_media(self, kind):
         if kind == "photo":
-            cands = ["E:\\Images\\", "C:\\Data\\Images\\", "E:\\Photos\\"]
+            cands = ["E:\\Images\\", "C:\\Data\\Images\\", "E:\\Photos\\",
+                     "E:\\DCIM\\", "F:\\DCIM\\", "F:\\Images\\"]
         elif kind == "video":
-            cands = ["E:\\Videos\\", "E:\\My Videos\\", "C:\\Data\\Videos\\", "E:\\Images\\"]
+            cands = ["E:\\Videos\\", "E:\\My Videos\\", "C:\\Data\\Videos\\", "E:\\Images\\",
+                     "F:\\Videos\\", "F:\\DCIM\\"]
         else:
-            cands = ["E:\\Music\\", "E:\\Sounds\\", "E:\\My Music\\", "C:\\Data\\Sounds\\"]
+            cands = ["E:\\Music\\", "E:\\Sounds\\", "E:\\My Music\\", "C:\\Data\\Sounds\\",
+                     "F:\\Music\\", "F:\\Sounds\\"]
         found = []
         for c in cands:
             if os.path.isdir(c):
@@ -2353,8 +2386,81 @@ class App:
         if not os.path.isdir(start):
             appuifw.note(u"Nothing here yet: " + to_u(start), "info")
             return
+        if self.touch:
+            self.touch_browse(start, view_only)
+            return
         self.picker = Picker(self, start, self.picked, view_only)
         self.picker.show()
+
+    def touch_browse(self, start, view_only=0):
+        """The picker for touch phones, made of the phone's own tappable lists."""
+        p = Picker(self, start, self.picked, view_only)
+        path = start
+        while 1:
+            try:
+                found = os.listdir(path)
+            except:
+                found = []
+            found.sort()
+            dirs = []
+            files = []
+            for n in found:
+                if n[:1] == "_" or n[:1] == ".":
+                    continue
+                if os.path.isdir(path + n):
+                    dirs.append(n)
+                else:
+                    files.append(n)
+            acts = []  # (label, action, argument)
+            if p.marked:
+                acts.append((u"Send marked (%d)" % len(p.marked), "send", None))
+                acts.append((u"Unmark all", "unmark", None))
+            if files:
+                acts.append((u"Mark files here... (%d)" % len(files), "mark", None))
+                acts.append((u"Open a file...", "open", None))
+            if path != start:
+                acts.append((u".. up", "up", None))
+                acts.append((u"Mark this whole folder", "folder", None))
+            for n in dirs:
+                acts.append((u"[" + to_u(n) + u"]", "dir", n))
+            if not acts:
+                appuifw.note(u"This folder is empty", "info")
+                break
+            labels = []
+            for a in acts:
+                labels.append(a[0])
+            i = appuifw.popup_menu(labels, folder_name(path))
+            if i is None:
+                break
+            what = acts[i][1]
+            if what == "send":
+                paths = p.marked.keys()
+                paths.sort()
+                self.picked(paths, p.names)
+                return
+            elif what == "unmark":
+                p.marked.clear()
+                p.names.clear()
+            elif what == "up":
+                path = path[:path[:-1].rfind("\\") + 1]
+            elif what == "dir":
+                path = path + acts[i][2] + "\\"
+            elif what == "folder":
+                prefix = folder_name(path) + u"/"
+                n = p.walk(path, prefix)
+                appuifw.note(u"Marked %d file(s)" % n, "info")
+            else:
+                names = []
+                for n in files:
+                    names.append(to_u(n))
+                if what == "open":
+                    j = appuifw.selection_list(names, 1)
+                    if j is not None:
+                        self.open_file(path + files[j])
+                else:
+                    for j in appuifw.multi_selection_list(names, style="checkbox") or ():
+                        p.marked[path + files[j]] = 1
+        self.pick_target = None
 
     def picked(self, paths, names=None):
         if names is None:
@@ -2375,6 +2481,9 @@ class App:
             self.choose_target(items)
 
     def switch_to_grid(self, path, marked, root=None):
+        if self.touch:
+            self.touch_browse(path)  # no thumbnails: a Canvas can't be tapped
+            return
         self.picker = PhotoGrid(self, path, self.picked, marked)
         self.picker.show()
 
@@ -2385,6 +2494,9 @@ class App:
     def restore_main(self):
         a = appuifw.app
         self.picker = None
+        if self.hub is not None:
+            self.hub.show()
+            return
         a.body = self.listbox
         self.update_menu()
         a.exit_key_handler = self.exit
@@ -2404,6 +2516,9 @@ class App:
     # ---- devices and sending
 
     def choose_target(self, items):
+        if self.target_dev is not None:
+            self.start_send(self.target_dev, items)  # picked on the hub
+            return
         self.log(u"choose device for %d item(s), first %s (%d known)" %
                  (len(items), items[0]["name"], len(self.peers)))
         while 1:
@@ -2562,6 +2677,7 @@ class App:
         if what == 0:
             self.start_send(dev, items)
         elif what == 1:
+            self.target_dev = None
             self.choose_target(items)
         else:
             self.finished(u"Sending failed: " + to_u(msg) + u"\nOn " + dev["alias"] +
@@ -2584,6 +2700,9 @@ class App:
         """Options menu; Cancel / Stop come first while a transfer runs."""
         if getattr(self, "picker", None) is not None:
             return  # the picker has its own menu
+        if self.hub is not None:
+            self.hub.set_menu()
+            return
         menu = []
         if self.client is not None:
             menu.append((u"Cancel sending", self.cancel_send))
@@ -2641,6 +2760,29 @@ class App:
                          to_u(aps[i].get("name", u"")) + u".", "query"):
             self.exit()
 
+    def settings_menu(self):
+        """Everything that is not sending: one tappable list."""
+        c = self.cfg
+        rows = [(u"Received files", self.show_recent),
+                (u"Received folder: " + to_u(c["savedir"]),
+                 lambda self=self: self.browse(self.cfg["savedir"], 1)),
+                (u"Auto-accept: " + on_off(c["auto"]), self.toggle_auto),
+                (u"Sort into Images/Music/Videos: " + on_off(c["sort"]), self.toggle_sort),
+                (u"Browser sharing: " + on_off(c["web"]), self.toggle_web),
+                (u"Share files to a browser", self.share_to_browser),
+                (u"Device name: " + c["alias"], self.rename),
+                (u"Change Wi-Fi", self.change_ap),
+                (u"Log", self.show_log),
+                (u"About and help", self.help),
+                (u"Can't send to a PC?", self.pc_help),
+                (u"Exit", self.exit)]
+        labels = []
+        for r in rows:
+            labels.append(clip(r[0], 34))
+        i = appuifw.popup_menu(labels, u"Settings")
+        if i is not None:
+            rows[i][1]()
+
     def help(self):
         p = s60_platform()
         if not p:
@@ -2660,9 +2802,14 @@ class App:
     def welcome(self):
         self.cfg["welcomed"] = 1
         self.save_cfg()
+        tabs = u"Left/right switches tabs."
+        if self.hub is not None:
+            tabs = u"Tap a device to send to it."
+        elif self.touch:
+            tabs = u"Tap Send or Receive to switch."
         appuifw.note(u"Welcome to RetroSend! On your other device, open LocalSend and turn "
                      u"Encryption off (Settings). Then use Send or Receive here. "
-                     u"Left/right switches tabs.", "info")
+                     + tabs, "info")
 
     def tick(self):
         self.ticks = self.ticks + 1
@@ -2678,16 +2825,28 @@ class App:
     def run(self):
         appuifw.app.title = u"RetroSend"
         appuifw.app.screen = "normal"
-        self.listbox = appuifw.Listbox(self.send_items(), self.on_select)
-        appuifw.app.body = self.listbox
         try:
+            self.hub = Hub(self)
+            self.hub.show()
+        except:
+            self.hub = None
+            boot_log("hub failed, using the list: " + err_text())
+        if self.hub is not None:
+            self.tabs = 0
+            self.listbox = None
+        else:
+            self.listbox = appuifw.Listbox(self.send_items(), self.on_select)
+            appuifw.app.body = self.listbox
+        try:
+            if self.hub is not None:
+                raise ValueError("no tabs on the hub")
             appuifw.app.set_tabs([u"Send", u"Receive"], self.on_tab)
         except:
             # S60 3rd Edition FP1 phones (N82, N95) do not all give Python apps
             # a tab bar: keep both screens on the Options menu instead.
             self.tabs = 0
             boot_log("no tab bar, Options switches Send/Receive")
-        if not self.tabs:
+        if not self.tabs and self.hub is None:
             appuifw.app.title = u"RetroSend: Send"
         self.main_menu = [(u"Scan for devices", self.scan),
                             (u"Add device by IP", self.add_by_ip),
@@ -2696,13 +2855,13 @@ class App:
                             (u"Help", self.help),
                             (u"Can't send to a PC?", self.pc_help),
                             (u"Exit", self.exit)]
-        if not self.tabs:
+        if not self.tabs and self.hub is None:
             self.main_menu = [(u"Send tab", self.show_send_tab),
                               (u"Receive tab", self.show_recv_tab)] + self.main_menu
         self.update_menu()
         boot_log("platform: " + (s60_platform() or u"unknown") + u" (" + guess_model() + u")")
         appuifw.app.exit_key_handler = self.exit
-        boot_log("ui ready")
+        boot_log("ui ready, touch=%d" % self.touch)
         self.refresh()
         self.ticks = 0
         self.net.later(2, self.tick)
@@ -2726,6 +2885,7 @@ def main():
         boot_log("app created")
         app.run()
         boot_log("app ended normally")
+        appuifw.app.set_exit()
     except:
         show_crash("main")
 
