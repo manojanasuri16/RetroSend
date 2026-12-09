@@ -105,13 +105,13 @@ On the phone:
 Open **LocalSend → Settings** and turn **Encryption off**. If "Require PIN" is on, turn it off too. Keep LocalSend open, on the same Wi-Fi as the phone.
 
 ### First start on the phone
-RetroSend asks **once** which Wi-Fi network to use and remembers it. To change it later, go to *Options → Change Wi-Fi*.
+RetroSend asks **once** which Wi-Fi network to use and remembers it. To change it later, go to *Settings → Change Wi-Fi*.
 
 ### Home screen (device hub)
 Tap a device to open it, then tap a tile. With keys: arrows move the highlight, the centre key presses, **Options** lists every action. The top-right button (or Options → Settings) holds the Receive settings, Log and About. An incoming transfer shows a full-screen Accept / Decline.
 
 The tiles:
-- **Photos** opens a thumbnail grid of `E:\Images`. **Videos / Music** open the list picker in `E:\Videos` or `E:\Music`.
+- **Photos** opens a thumbnail grid (`E:\Images`, or the first of the usual photo folders found; you are asked which if several exist, including `F:` ones). **Videos / Music** open the list picker in `E:\Videos` or `E:\Music` (or the `F:` equivalents). On touch phones the lists are the phone's own.
 - **Files** lets you pick a drive and browse anywhere. Use *Options → Mark whole folder* to send a folder.
 - **Contacts**: tick contacts, then pick a device. They're sent as a `.vcf` file.
 - **Message**: send a text.
@@ -128,21 +128,27 @@ The tiles:
 | Options → **Send marked (N)** | Choose a device and send |
 | Options → Open file | Opens it in the phone's viewer or player |
 | Options → Mark whole folder | Marks every file in the selected folder |
+| Options → Mark / unmark | Same as the centre key |
 | Options → Mark all files here / Unmark all | |
-| Options → Grid view / List view | Switch between the photo grid and the list |
+| Options → Grid view (photos) | Switch from the list to the photo grid (the grid's Options has List view) |
 | Right softkey | Back / cancel |
 
 After *Send marked*, pick the device. If your device isn't listed, choose **Scan again** (finding a new device takes about 12 seconds) or **Enter IP address...** and type the IP shown in LocalSend.
 
 ### Receiving and settings
-- Shows **Ready to receive**, your name (select it to rename), and your IP (`192.168.x.x:53317`).
+Open the Settings list with the top-right button (or Options → Settings):
 - **Received files**: the last 30 received files. Open one, send it on, or show it in its folder.
-- **Browse received folder**: the picker over `E:\RetroSend\`. The centre key opens a file.
+- **Received folder: ...**: the picker over the folder files are saved to (`E:\RetroSend\` by default).
 - **Auto-accept: ON/OFF**
 - **Sort into Images/Music/Videos: ON/OFF**
 - **Browser sharing: ON/OFF**: shows the address to open in a browser when it's on.
+- **Share files to a browser**: pick the files browsers may download.
+- **Device name**: rename this phone.
+- **Change Wi-Fi**
 - **Log**: what happened, useful for troubleshooting.
-- **About**: the version number.
+- **About and help**: the version number and a short help.
+- **Can't send to a PC?**: firewall and Encryption help.
+- **Exit**
 
 ### Browser sharing
 Turn on **Browser sharing** in the settings. On any phone, tablet or PC on the same Wi-Fi, open `http://<phone-ip>:53317/` in a browser to:
@@ -165,8 +171,8 @@ Use **Options → Exit**. On S60 the red key only hides an app. If RetroSend say
 | Problem | Fix |
 |---|---|
 | Other device not found | LocalSend open? **Encryption off**? Same Wi-Fi? Try *Scan again*, or *Enter IP address*. |
-| Phone finds the PC but sending to it fails or times out | The PC is blocking the phone. In LocalSend set **Encryption off** and **restart LocalSend** (the setting only applies at start). Allow port **53317** in the firewall: Linux `sudo ufw allow from 192.168.1.0/24 to any port 53317` (use your own Wi-Fi range), Windows: allow LocalSend on *Private* networks. The app also explains this under **Options → Can't send to a PC?** |
-| Phone not found by the other device | In LocalSend, add the N79 manually with the IP shown in RetroSend's settings/About. |
+| Phone finds the PC but sending to it fails or times out | The PC is blocking the phone. In LocalSend set **Encryption off** and **restart LocalSend** (the setting only applies at start). Allow port **53317** in the firewall: Linux `sudo ufw allow from 192.168.1.0/24 to any port 53317` (use your own Wi-Fi range), Windows: allow LocalSend on *Private* networks. The app also explains this under **Settings → Can't send to a PC?** |
+| Phone not found by the other device | In LocalSend, add the phone manually with the IP shown in RetroSend's About and help. |
 | "Create WLAN connection in offline mode?" | The phone is in the **Offline** profile. Answer Yes, or switch to **General**. |
 | App pauses 1-2 s at start | That's the phone starting Wi-Fi (a blocking system call). Normal. |
 | "Certificate expired" during install | Set the date to 2009, install, set it back. |
@@ -199,7 +205,7 @@ This needs third-party files (the 2.0 runtime, PIPS and the `python_ui.exe` stub
 
 RetroSend implements the receiving and sending parts of the **[LocalSend protocol v2](https://github.com/localsend/protocol)** over plain HTTP: `register`, `info`, `prepare-upload`, `upload` and `cancel`. Discovery is a UDP multicast announcement plus a UDP halving search for devices whose address PyS60 can't see. Text messages are a `text/plain` file with a `preview` field.
 
-The app targets **Python for S60 1.4.5** (Python 2.2.2, 2008; the optional 2.0 build runs the same code on Python 2.5), so the code avoids anything newer than Python 2.2 (`tools/check_py22.py` enforces this). Along the way it hit several PyS60 quirks, documented in **[docs/PYS60-NOTES.md](docs/PYS60-NOTES.md)**:
+The app targets **Python for S60 1.4.5** (Python 2.2.2, 2008; the optional 2.0 build runs the same code on Python 2.5), so the code avoids anything newer than Python 2.2 (`pys60/tools/check_py22.py` enforces this). Along the way it hit several PyS60 quirks, documented in **[docs/PYS60-NOTES.md](docs/PYS60-NOTES.md)**:
 
 - Sockets only work on the **main thread**, through callbacks. A background thread has no Symbian active scheduler, and the app freezes. RetroSend is fully single-threaded and event-driven.
 - `socket.close()` **stops the whole Wi-Fi connection** and closes the shared socket server, so RetroSend never closes sockets while running (it uses `shutdown()` instead).
@@ -223,8 +229,12 @@ pys60/                  native S60 app (Python for S60 1.4.5)
   icon.svg
   tests/                PC tests with stand-ins for the S60 modules (appuifw, e32, ...)
   tools/check_py22.py   rejects Python features newer than 2.2
+  tools/py2sis_rscfix.py  installer step that runs the memory-card helper
+  rscfix/               appuifwmodule.rsc + README for the memory-card fix
 tools/setup.sh          downloads the build tools
 tools/ensymble-retrosend.patch   makes Ensymble work with current OpenSSL on Linux
+native/rscfix/         source of the memory-card helper (retrosend_rscfix.exe)
+tools/pys60-2.0/        notes for the PyS60 2.0 build (third-party files not in git)
 docs/PYS60-NOTES.md     PyS60 pitfalls found while building this
 ```
 
