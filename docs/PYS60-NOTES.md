@@ -64,3 +64,7 @@ A crash during startup just closes the app silently. RetroSend writes `E:\retros
 Ensymble 0.29's `py2sis` needs Python 2 and calls OpenSSL. On current systems, two fixes are needed (see `tools/ensymble-retrosend.patch`): pass OpenSSL arguments as a list, and use `communicate()` so OpenSSL doesn't wait forever on stdin. Run it with `</dev/null`, or it waits for a passphrase. Private keys must be in traditional `BEGIN RSA PRIVATE KEY` format (`openssl rsa -traditional`).
 
 `ensymble mergesis app.sis PythonForS60.sis out.sis` embeds the Nokia-signed runtime. Its signature stays intact, so users install one file.
+
+## 9. Touch needs PyS60 2.0
+
+1.4.5 never delivers touch events to a `Canvas` (`event_callback` stays silent), so a touch phone such as the Nokia 808 can only use keys and the Options menu with the 1.4.5 build. Python for S60 2.0 (Python 2.5, runtime UID 0x20022ee8, needs PIPS/Open C) sends `EButton1Down/Up`, and `appuifw.touch_enabled()` exists only there. RetroSend's device hub draws its own screen on a Canvas and collects tap targets while drawing, so keys and touch share one layout; on 2.0 it also turns off the virtual d-pad (`appuifw.app.directional_pad = False`). The 2.0 build is made with `PYS60=2 sh pys60/build_sis.sh` (see `tools/pys60-2.0/README.md`; the third-party runtime files are not in git) and, like the 808, is **untested on hardware**. On 3rd Edition phones the 2.0 appui needs no resource-file fix, so the rscfix helper is left out of that package.

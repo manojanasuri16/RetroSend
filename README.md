@@ -1,25 +1,25 @@
 # RetroSend
 
-Send and receive photos, videos, music, any file and text messages between an **old Nokia phone** (S60 3rd Edition: N79, N82, N95, E71, 6120 and others) and the **[LocalSend](https://localsend.org) app** on Android, iPhone, Windows, macOS or Linux, over Wi-Fi.
+Send and receive photos, videos, music, any file and text messages between an **old Nokia phone** (S60 3rd Edition: N79, N82, N95, E71, 6120 and others; also the touch-screen Nokia 808 PureView, untested) and the **[LocalSend](https://localsend.org) app** on Android, iPhone, Windows, macOS or Linux, over Wi-Fi.
 
 RetroSend speaks the LocalSend v2 protocol, so the other device just runs the normal LocalSend app. No cable, no Bluetooth pairing and no PC in between.
 
 | | |
 |---|---|
-| **Phones** | Nokia S60 3rd Edition (FP1/FP2), tested on a Nokia N79, and made to work on FP1 phones such as the N82 |
+| **Phones** | Nokia N79 (tested on hardware), N82 (FP1, made to work, not re-tested each release) and Nokia 808 PureView (**untested on hardware**) |
 | **Other side** | LocalSend on any platform, with **Encryption turned off** |
 | **Network** | Both devices on the same Wi-Fi |
 | **Install** | Phone memory or memory card (tested on the N79 from the memory card) |
 
 ---
 
-## Nokia 808 PureView (Belle), untested
+## Nokia 808 PureView (Belle): untested
 
-Home screen is a device hub (tap a device, then what to send). Taps need Python for S60 2.0 (1.4.5 sends no touch events); with 1.4.5 use keys or Options.
+**The 808 and the PyS60 2.0 build have not been tested on real hardware.** They are built from the code and the PyS60 sources only.
 
-Same .sis; needs Python for S60 1.4.5. Touch screens use the phone's own lists to pick
-files (no thumbnails). Without custom firmware, install RetroSend on the same drive as
-Python.
+- `RetroSend-<version>.sis` needs Python for S60 **1.4.5**. That version sends no touch events, so on a touch phone use the keys, the centre key and the **Options** menu. Touch screens pick files from the phone's own lists (no thumbnails).
+- `RetroSend-<version>-pys60-2.0.sis` needs the **Python for S60 2.0** runtime (Python 2.5, plus PIPS/Open C) and **touch works** there: tap a device, then a tile.
+- Without custom firmware, install RetroSend on the same drive as Python. On the 808 the memory card is usually the **F:** drive (the file pickers also look in `F:\DCIM`, `F:\Images`, `F:\Videos`, `F:\Music`, `F:\Sounds`); received files still go to `E:\` when it exists, otherwise `C:\Data\RetroSend\`.
 
 ## Contents
 
@@ -41,7 +41,8 @@ Python.
 - **Send** photos, videos, music, any file, or a text message to a LocalSend device.
 - **Multi-select:** mark several files, even in different folders, and send them in one transfer.
 - **Send a whole folder:** the folder structure is kept on the other device (`Album/song.mp3`).
-- **Photo grid:** "Send a photo" opens a thumbnail grid (switch to the list view in Options).
+- **Device hub:** the home screen shows this phone in the middle and the nearby LocalSend devices around it. Tap a device (or move with the arrow keys and press the centre key), then pick Photos, Videos, Music, Files, Contacts or Message. Scan, Add by IP and Settings are on the same screen.
+- **Photo grid:** "Send a photo" opens a thumbnail grid (switch to the list view in Options). Touch phones use the phone's own lists instead.
 - **Send contacts:** pick contacts and send them as a `.vcf` file.
 - **Browser sharing:** turn it on, and any phone or PC on the Wi-Fi can open `http://<phone-ip>:53317/` in a normal browser to download the files you shared or upload files and text to the phone. No app needed on the other side.
 - **Previews in the file picker:**
@@ -55,9 +56,8 @@ Python.
 - **Remembers devices:** devices you've used are listed right away after a restart, and their addresses are re-checked automatically.
 - **Receive text messages**, shown on screen.
 - **Finds devices automatically:** remembered devices are re-checked at start. New LocalSend devices are located with a fast UDP search, about 12 seconds (needed on S60, see [How it works](#how-it-works)). You can also add a device by IP.
-- **Send | Receive tabs** with two-line items (a short hint under each), native S60 look, works with the keypad.
 - **Transfer screen:** a full-screen progress bar with file name, file N of M, size, speed and time left, plus Cancel. It ends with a clear done/failed result.
-- **Easy repeat sends:** the device you sent to last is listed first.
+- **Easy repeat sends:** the device you sent to last is listed first on the hub.
 - **No permission pop-ups:** it's a native app, so it gets its permissions once, at install, and it remembers your Wi-Fi network.
 
 ## S60 3rd Edition FP1 phones
@@ -67,11 +67,7 @@ that includes the **Nokia N82**, the N95 and the other FP1 models. The Python
 app and the memory-card helper use nothing that FP1 lacks, so the same `.sis`
 installs and runs on both.
 
-The one difference is the **tab bar**: a few FP1 firmwares do not give Python
-apps tabs in the navigation pane. When `set_tabs` is not available, RetroSend
-puts **Send tab** and **Receive tab** at the top of the Options menu and shows
-the current screen in the title, so both screens stay reachable. Everything
-else — sending, receiving, browser sharing, the picker — is unchanged.
+The home screen is a drawn device hub, so it does not depend on the tab bar. Everything — sending, receiving, browser sharing, the picker — is the same on FP1 and FP2.
 
 ## Requirements
 
@@ -86,7 +82,8 @@ else — sending, receiving, browser sharing, the picker — is unchanged.
 Download from the **[latest release](https://github.com/manojanasuri16/RetroSend/releases/latest)**:
 
 - **`PythonForS60_1_4_5_3rdEd.sis`**: Nokia's Python for S60 1.4.5 runtime (unchanged). Install it **once**.
-- **`RetroSend-<version>-S60v3.sis`**: the app. Install it after Python, and install each new version over the old one.
+- **`RetroSend-<version>.sis`**: the app for **Python for S60 1.4.5** (N79, N82 and other 3rd Edition phones; keys and the Options menu). Install it after Python, and install each new version over the old one.
+- **`RetroSend-<version>-pys60-2.0.sis`**: the same app for the **Python for S60 2.0** runtime (touch works). It needs that runtime and PIPS/Open C installed instead of the 1.4.5 one; see [tools/pys60-2.0/README.md](tools/pys60-2.0/README.md). **Untested on hardware.** Install only one of the two app files.
 - `retrosend-<version>.py`: the same app as a single script, to run from the Python Script Shell (useful for seeing errors).
 - `SHA256SUMS.txt`: checksums.
 
@@ -97,7 +94,7 @@ On the phone:
    - *Online certificate check*: **Off**
 2. Copy the files to the phone (USB cable in *Mass storage* mode, Bluetooth, or a card reader). Open them in **File manager**.
 3. Install **`PythonForS60_1_4_5_3rdEd.sis`** first. If it says **"Certificate expired"** (Nokia's certificate is old), set the phone's date to **2009**, install, then set the date back.
-4. Install **`RetroSend-<version>-S60v3.sis`**. You'll see **one** "untrusted supplier" warning, because RetroSend is self-signed. Accept it.
+4. Install **`RetroSend-<version>.sis`** (or the `-pys60-2.0` one with the 2.0 runtime). You'll see **one** "untrusted supplier" warning, because RetroSend is self-signed. Accept it.
 5. The installer asks for **phone memory or memory card**. Since 1.2.1 either works, wherever Python for S60 is installed, on an unlocked phone (tested on a Nokia N79 with RetroSend on the memory card and Python in phone memory). On a phone that isn't unlocked, install RetroSend on the same drive as Python (see [pys60/rscfix/README.md](pys60/rscfix/README.md)).
 
 > **If RetroSend (or any Python app) does nothing when you open it,** the Python runtime is missing or damaged. Releases 1.0.0 to 1.1.1 offered a combined "with-Python" package, which could remove Python when it was replaced. Remove RetroSend and Python for S60 in App. mgr., then install Python and RetroSend again as above.
@@ -110,13 +107,16 @@ Open **LocalSend → Settings** and turn **Encryption off**. If "Require PIN" is
 ### First start on the phone
 RetroSend asks **once** which Wi-Fi network to use and remembers it. To change it later, go to *Options → Change Wi-Fi*.
 
-### Send tab
-- **Send a photo** opens a thumbnail grid of `E:\Images`. **Send a video / music** opens the list picker in `E:\Videos` or `E:\Music`.
-- **Send any file or folder** lets you pick a drive and browse anywhere. Use *Options → Mark whole folder* to send a folder.
-- **Send contacts**: tick contacts, then pick a device. They're sent as a `.vcf` file.
-- **Send text message**
-- **Share files to a browser**: pick files that browsers may download (see Browser sharing below).
-- **Devices** shows known and found devices, a scan, *Add by IP*, and *Forget this device*.
+### Home screen (device hub)
+Tap a device to open it, then tap a tile. With keys: arrows move the highlight, the centre key presses, **Options** lists every action. The top-right button (or Options → Settings) holds the Receive settings, Log and About. An incoming transfer shows a full-screen Accept / Decline.
+
+The tiles:
+- **Photos** opens a thumbnail grid of `E:\Images`. **Videos / Music** open the list picker in `E:\Videos` or `E:\Music`.
+- **Files** lets you pick a drive and browse anywhere. Use *Options → Mark whole folder* to send a folder.
+- **Contacts**: tick contacts, then pick a device. They're sent as a `.vcf` file.
+- **Message**: send a text.
+- Browser sharing (Settings): pick files that browsers may download (see below).
+- Scan, *Add by IP* and *Forget this device* are on the home screen and in Options.
 
 **Picker keys:**
 
@@ -134,7 +134,7 @@ RetroSend asks **once** which Wi-Fi network to use and remembers it. To change i
 
 After *Send marked*, pick the device. If your device isn't listed, choose **Scan again** (finding a new device takes about 12 seconds) or **Enter IP address...** and type the IP shown in LocalSend.
 
-### Receive tab
+### Receiving and settings
 - Shows **Ready to receive**, your name (select it to rename), and your IP (`192.168.x.x:53317`).
 - **Received files**: the last 30 received files. Open one, send it on, or show it in its folder.
 - **Browse received folder**: the picker over `E:\RetroSend\`. The centre key opens a file.
@@ -145,7 +145,7 @@ After *Send marked*, pick the device. If your device isn't listed, choose **Scan
 - **About**: the version number.
 
 ### Browser sharing
-Turn on **Browser sharing** on the Receive tab (or use *Send → Share files to a browser*). On any phone, tablet or PC on the same Wi-Fi, open `http://<phone-ip>:53317/` in a browser to:
+Turn on **Browser sharing** in the settings. On any phone, tablet or PC on the same Wi-Fi, open `http://<phone-ip>:53317/` in a browser to:
 - download the files you chose to share
 - upload one or more files to the phone
 - send a text message to the phone
@@ -166,7 +166,7 @@ Use **Options → Exit**. On S60 the red key only hides an app. If RetroSend say
 |---|---|
 | Other device not found | LocalSend open? **Encryption off**? Same Wi-Fi? Try *Scan again*, or *Enter IP address*. |
 | Phone finds the PC but sending to it fails or times out | The PC is blocking the phone. In LocalSend set **Encryption off** and **restart LocalSend** (the setting only applies at start). Allow port **53317** in the firewall: Linux `sudo ufw allow from 192.168.1.0/24 to any port 53317` (use your own Wi-Fi range), Windows: allow LocalSend on *Private* networks. The app also explains this under **Options → Can't send to a PC?** |
-| Phone not found by the other device | In LocalSend, add the N79 manually with the IP shown on RetroSend's Receive tab. |
+| Phone not found by the other device | In LocalSend, add the N79 manually with the IP shown in RetroSend's settings/About. |
 | "Create WLAN connection in offline mode?" | The phone is in the **Offline** profile. Answer Yes, or switch to **General**. |
 | App pauses 1-2 s at start | That's the phone starting Wi-Fi (a blocking system call). Normal. |
 | "Certificate expired" during install | Set the date to 2009, install, set it back. |
@@ -183,6 +183,14 @@ pys60/build_sis.sh             # -> pys60/dist/RetroSend.sis and retrosend.py
 sh pys60/tests/run.sh          # Python 2.2 syntax check + protocol, locate, media, picker, grid, web tests
 ```
 
+**PyS60 2.0 variant** (touch, Python 2.5 runtime):
+
+```sh
+PYS60=2 sh pys60/build_sis.sh  # -> pys60/dist/RetroSend_pys60_2.sis
+```
+
+This needs third-party files (the 2.0 runtime, PIPS and the `python_ui.exe` stub) in `tools/pys60-2.0/dl/` and `templates/`. They are **not in git**; sources and sha256 are in [tools/pys60-2.0/README.md](tools/pys60-2.0/README.md). Result is untested on hardware.
+
 `pys60/build_sis.sh` creates a self-signed certificate in `pys60/cert/` on first run. It's valid 2008-2037; see the install notes for why. Keep the key private: it's in `.gitignore`.
 
 **Running without installing:** install Python for S60 and its *Script Shell*, copy `retrosend-<version>.py` from the release (or `pys60/dist/retrosend.py`) to `E:\Python\`, then *Python → Options → Run script*. Errors show on screen.
@@ -191,7 +199,7 @@ sh pys60/tests/run.sh          # Python 2.2 syntax check + protocol, locate, med
 
 RetroSend implements the receiving and sending parts of the **[LocalSend protocol v2](https://github.com/localsend/protocol)** over plain HTTP: `register`, `info`, `prepare-upload`, `upload` and `cancel`. Discovery is a UDP multicast announcement plus a UDP halving search for devices whose address PyS60 can't see. Text messages are a `text/plain` file with a `preview` field.
 
-The native app targets **Python for S60 1.4.5** (Python 2.2.2, 2008), so the code avoids anything newer than Python 2.2 (`tools/check_py22.py` enforces this). Along the way it hit several PyS60 quirks, documented in **[docs/PYS60-NOTES.md](docs/PYS60-NOTES.md)**:
+The app targets **Python for S60 1.4.5** (Python 2.2.2, 2008; the optional 2.0 build runs the same code on Python 2.5), so the code avoids anything newer than Python 2.2 (`tools/check_py22.py` enforces this). Along the way it hit several PyS60 quirks, documented in **[docs/PYS60-NOTES.md](docs/PYS60-NOTES.md)**:
 
 - Sockets only work on the **main thread**, through callbacks. A background thread has no Symbian active scheduler, and the app freezes. RetroSend is fully single-threaded and event-driven.
 - `socket.close()` **stops the whole Wi-Fi connection** and closes the shared socket server, so RetroSend never closes sockets while running (it uses `shutdown()` instead).
@@ -206,7 +214,8 @@ pys60/                  native S60 app (Python for S60 1.4.5)
   retrosend.py          the app: protocol, async networking, UI, picker; VERSION is defined here
   launcher.py           tiny starter (installed as default.py): shows any start-up error on screen
   media.py              ID3 tags/album art and MP4 duration    } pasted into the app
-  grid.py               photo grid screen                      } at build time
+  hub.py                device hub home screen (touch + keys)  } at build time
+  grid.py               photo grid screen                      }
   webshare.py           browser sharing (web page, download/upload) }
   picker.py             file picker, previews, shared drawing helpers }
   transfer.py           full-screen transfer progress           }
