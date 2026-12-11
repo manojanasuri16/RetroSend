@@ -63,7 +63,7 @@ class WebShare:
         b = [u'<h2>%s</h2>' % esc(alias)]
         b.append(u'<h3>Download from this phone</h3>')
         if not self.shared:
-            b.append(u'<p>Nothing shared. On the phone: Receive tab &gt; Browser sharing.</p>')
+            b.append(u'<p>Nothing shared. On the phone: Settings &gt; Share files to a browser.</p>')
         else:
             b.append(u'<ul>')
             i = 0

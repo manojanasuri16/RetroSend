@@ -103,7 +103,7 @@ import struct
 #@INLINE media.py
 from media import read_id3, video_info, human_duration
 
-VERSION = u"1.4.1"  # single source of truth: build_sis.sh reads this
+VERSION = u"1.4.2"  # single source of truth: build_sis.sh reads this
 API = "/api/localsend/v2/"
 MULTICAST = "224.0.0.167"
 DEFAULT_PORT = 53317
@@ -854,8 +854,10 @@ class ServerConn:
                 self.respond(404)
                 return
             self.route = target[len(API):]
-            self.srv.ev.log(u"<- %s %s from %s" % (to_u(self.method), to_u(self.route),
-                                                   to_u(self.ip)))
+            src = u""
+            if valid_ip(self.ip):  # PyS60 often reports 0.8.0.0: leave that out
+                src = u" from " + to_u(self.ip)
+            self.srv.ev.log(u"<- %s %s%s" % (to_u(self.method), to_u(self.route), src))
             self.dec = BodyDecoder(headers, 0)
             if self.route == "upload" and self.method == "POST":
                 if not self.srv.begin_upload(self):
@@ -1096,7 +1098,7 @@ class Server:
         sc.respond(200)
         if len(s["done"]) == len(s["tokens"]) and self.session is s:
             self.session = None
-            self.ev.finished(u"Received %d file(s) from %s.\nOpen them from Receive > "
+            self.ev.finished(u"Received %d file(s) from %s.\nFind them in Settings > "
                              u"Received files." % (len(s["done"]), s["from"]))
 
     def create_path(self, name):
@@ -1501,7 +1503,7 @@ import webshare as _ws; _ws.__dict__.update(globals()); WebShare = _ws.WebShare
 #@INLINE transfer.py
 import transfer as _tr; _tr.__dict__.update(globals()); TransferScreen = _tr.TransferScreen; wrap_text = _tr.wrap_text
 #@INLINE hub.py
-import hub as _hb; _hb.__dict__.update(globals()); Hub = _hb.Hub
+import hub as _hb; _hb.__dict__.update(globals()); Hub = _hb.Hub; TextPage = _hb.TextPage
 
 
 def entry_rows(entries):
@@ -1739,10 +1741,12 @@ class App:
                (dev["ip"] == p["ip"] and dev["port"] == p["port"]):
                 self.peers[i] = dev
                 self.remember_device(dev)  # e.g. the router gave it a new IP
+                self.refresh()
                 return
         self.peers.append(dev)
         self.log(u"Found " + dev["alias"] + u" " + to_u(dev["ip"]))
         self.remember_device(dev)
+        self.refresh()
 
     def remember_device(self, dev):
         devs = self.cfg["devices"]
@@ -2342,7 +2346,7 @@ class App:
             cands = ["E:\\Images\\", "C:\\Data\\Images\\", "E:\\Photos\\",
                      "E:\\DCIM\\", "F:\\DCIM\\", "F:\\Images\\"]
         elif kind == "video":
-            cands = ["E:\\Videos\\", "E:\\My Videos\\", "C:\\Data\\Videos\\", "E:\\Images\\",
+            cands = ["E:\\Videos\\", "E:\\My Videos\\", "C:\\Data\\Videos\\", "E:\\DCIM\\", "E:\\Images\\",
                      "F:\\Videos\\", "F:\\DCIM\\"]
         else:
             cands = ["E:\\Music\\", "E:\\Sounds\\", "E:\\My Music\\", "C:\\Data\\Sounds\\",
@@ -2413,14 +2417,18 @@ class App:
                     files.append(n)
             acts = []  # (label, action, argument)
             if p.marked:
-                acts.append((u"Send marked (%d)" % len(p.marked), "send", None))
+                verb = u"Send"
+                if getattr(getattr(self, "pick_target", None), "__name__", "") == "share":
+                    verb = u"Share"
+                acts.append((verb + u" marked (%d)" % len(p.marked), "send", None))
                 acts.append((u"Unmark all", "unmark", None))
             if files:
                 acts.append((u"Mark files here... (%d)" % len(files), "mark", None))
-                acts.append((u"Open a file...", "open", None))
+                acts.append((u"Send one file...", "open", None))
             if path != start:
                 acts.append((u".. up", "up", None))
-                acts.append((u"Mark this whole folder", "folder", None))
+                if files or dirs:
+                    acts.append((u"Mark this whole folder", "folder", None))
             for n in dirs:
                 acts.append((u"[" + to_u(n) + u"]", "dir", n))
             if not acts:
@@ -2456,7 +2464,8 @@ class App:
                 if what == "open":
                     j = appuifw.selection_list(names, 1)
                     if j is not None:
-                        self.open_file(path + files[j])
+                        self.picked([path + files[j]], {})
+                        return
                 else:
                     for j in appuifw.multi_selection_list(names, style="checkbox") or ():
                         p.marked[path + files[j]] = 1
@@ -2573,7 +2582,10 @@ class App:
                 return
 
     def add_by_ip(self, then=None, on_fail=None):
-        last = getattr(self, "last_ip", None) or u"192.168."
+        last = getattr(self, "last_ip", None)
+        if not last and self.ip:
+            last = self.ip[:self.ip.rfind(".") + 1]  # this Wi-Fi's subnet
+        last = last or u"192.168."
         t = appuifw.query(u"IP address (as shown in LocalSend)", "text", to_u(last))
         if not t:
             if on_fail is not None:
@@ -2717,7 +2729,12 @@ class App:
 
     def show_log(self):
         text = u"\n".join(map(to_u, self.logs[-30:]))
-        appuifw.query(u"Log", "text", text or u"(empty)")
+        self.show_text(u"Log", text or u"(empty)")
+
+    def show_text(self, title, text):
+        """A scrollable read-only page (dark, like the hub); Back returns.
+        Notes are too small for long help on big touch screens."""
+        TextPage(self, title, text).show()
 
     def rename(self):
         t = appuifw.query(u"Device name", "text", self.cfg["alias"])
@@ -2741,6 +2758,15 @@ class App:
             appuifw.note(u"Close and reopen RetroSend: it will ask which Wi-Fi to use.",
                          "info")
             return
+        # the list can't preselect, so the current one goes first
+        cur = []
+        rest = []
+        for a in aps:
+            if a.get("iapid") == self.cfg["apid"]:
+                cur.append(a)
+            else:
+                rest.append(a)
+        aps = cur + rest
         labels = []
         for a in aps:
             name = to_u(a.get("name", u"?"))
@@ -2763,11 +2789,12 @@ class App:
     def settings_menu(self):
         """Everything that is not sending: one tappable list."""
         c = self.cfg
+        toggles = (self.toggle_auto, self.toggle_sort, self.toggle_web)
         rows = [(u"Received files", self.show_recent),
-                (u"Received folder: " + to_u(c["savedir"]),
+                (u"Open folder " + to_u(c["savedir"]),
                  lambda self=self: self.browse(self.cfg["savedir"], 1)),
                 (u"Auto-accept: " + on_off(c["auto"]), self.toggle_auto),
-                (u"Sort into Images/Music/Videos: " + on_off(c["sort"]), self.toggle_sort),
+                (u"Sort by file type: " + on_off(c["sort"]), self.toggle_sort),
                 (u"Browser sharing: " + on_off(c["web"]), self.toggle_web),
                 (u"Share files to a browser", self.share_to_browser),
                 (u"Device name: " + c["alias"], self.rename),
@@ -2782,22 +2809,28 @@ class App:
         i = appuifw.popup_menu(labels, u"Settings")
         if i is not None:
             rows[i][1]()
+            if rows[i][1] in toggles:
+                self.settings_menu()  # show the new value
 
     def help(self):
         p = s60_platform()
         if not p:
             p = guess_model()
-        appuifw.note(u"RetroSend " + VERSION + u" on " + p +
-                     u". On the other device: open LocalSend, Settings > turn Encryption OFF. "
-                     u"Same Wi-Fi as this phone. If this phone is not listed there, "
-                     u"use Add by IP here with the IP shown in LocalSend.", "info")
+        self.show_text(u"About and help",
+                       u"RetroSend " + VERSION + u" on " + p + u"\n\n"
+                       u"On the other device: open LocalSend, Settings > turn Encryption OFF.\n\n"
+                       u"Same Wi-Fi as this phone.\n\n"
+                       u"If this phone is not listed there, use Add by IP here with the IP "
+                       u"shown in LocalSend.\n\nThis phone: " + to_u(self.ip or u"no Wi-Fi") +
+                       u":%d" % self.cfg["port"])
 
     def pc_help(self):
-        appuifw.note(u"Can't send to a PC? On the PC: 1) LocalSend > Settings > Encryption OFF, "
-                     u"then close and reopen LocalSend. 2) Allow port 53317 in the firewall: "
-                     u"Linux: sudo ufw allow from 192.168.1.0/24 to any port 53317 "
-                     u"(use your own Wi-Fi range). Windows: allow LocalSend on Private networks. "
-                     u"3) Same Wi-Fi, no guest/isolated network.", "info")
+        self.show_text(u"Can't send to a PC?",
+                       u"On the PC:\n\n1) LocalSend > Settings > Encryption OFF, then close "
+                       u"and reopen LocalSend.\n\n2) Allow port 53317 in the firewall.\n"
+                       u"Linux: sudo ufw allow from 192.168.1.0/24 to any port 53317 "
+                       u"(use your own Wi-Fi range).\nWindows: allow LocalSend on Private "
+                       u"networks.\n\n3) Same Wi-Fi, no guest or isolated network.")
 
     def welcome(self):
         self.cfg["welcomed"] = 1

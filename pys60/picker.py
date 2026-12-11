@@ -702,6 +702,70 @@ def entry_labels(entries):
     return out
 
 
+def text_w(c, s, font, cw=6):
+    """Pixel width of s. PyS60 2.0 can measure; 1.4.5 falls back to cw per char."""
+    try:
+        return c.measure_text(s, font=font)[1]
+    except:
+        return len(s) * cw
+
+
+def text_h(c, font, dflt=12):
+    """Pixel height (ascent + descent) of font, measured where possible."""
+    try:
+        b = c.measure_text(u"Ag", font=font)[0]
+        return b[3] - b[1]
+    except:
+        return dflt
+
+
+def fit(c, s, maxw, font, cw=6):
+    """s clipped with a ~ so it fits in maxw pixels."""
+    s = to_u(s)
+    if text_w(c, s, font, cw) <= maxw:
+        return s
+    lo = 0
+    hi = len(s)
+    while lo < hi:
+        mid = (lo + hi + 1) / 2
+        if text_w(c, s[:mid] + u"~", font, cw) <= maxw:
+            lo = mid
+        else:
+            hi = mid - 1
+    return s[:lo] + u"~"
+
+
+def ctext(c, cx, y, s, fill, font, maxw, cw=6):
+    """Text centred on cx with baseline y, clipped to maxw pixels."""
+    s = fit(c, s, maxw, font, cw)
+    c.text((cx - text_w(c, s, font, cw) / 2, y), s, fill=fill, font=font)
+
+
+def wrap_px(c, s, maxw, font, cw=6):
+    """Splits s into lines that fit maxw pixels, at spaces where possible."""
+    out = []
+    for para in to_u(s).split(u"\n"):
+        line = u""
+        for w in para.split(u" "):
+            t = w
+            if line:
+                t = line + u" " + w
+            if text_w(c, t, font, cw) <= maxw:
+                line = t
+                continue
+            if line:
+                out.append(line)
+            while text_w(c, w, font, cw) > maxw and len(w) > 1:
+                k = len(fit(c, w, maxw, font, cw)) - 1
+                if k < 1:
+                    k = 1
+                out.append(w[:k])
+                w = w[k:]
+            line = w
+        out.append(line)
+    return out
+
+
 def clip(s, n):
     s = to_u(s)
     n = int(n)

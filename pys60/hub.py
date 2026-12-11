@@ -23,14 +23,15 @@ H_LINE = 0x1F2433
 H_RING = 0x161A26
 H_OFF = 0x2A3043
 H_COLS = [0x5B8CFF, 0x8B5CF6, 0x0EA5E9, 0x10B981, 0xF59E0B, 0xEC4899]
-H_SLOTS = [(-62, -62), (62, -55), (-74, 12), (74, 18), (-50, 70), (50, 72)]
+H_SLOTS = [(-62, -62), (62, -55), (-74, -14), (74, -8), (-50, 70), (50, 72)]
 H_TILES = [(u"IMG", u"Photos", "photo"), (u"VID", u"Videos", "video"),
            (u"MUS", u"Music", "music"), (u"DIR", u"Files", "files"),
            (u"VCF", u"Contacts", "contacts"), (u"TXT", u"Message", "message")]
 
-def h_center_text(c, cx, y, s, fill, font, cw):
-    s = clip(s, 40)
-    c.text((cx - len(s) * cw / 2, y), s, fill=fill, font=font)
+def h_center_text(c, cx, y, s, fill, font, cw, maxw=None):
+    if maxw is None:
+        maxw = cx * 2
+    ctext(c, cx, y, s, fill, font, maxw, cw)
 
 
 class Hub:
@@ -93,6 +94,11 @@ class Hub:
         """True while the hub is the screen (no picker or progress view over it)."""
         if self.canvas is None or self.app.picker is not None:
             return 0
+        try:
+            if appuifw.app.body is not self.canvas:
+                return 0  # a text page, list or other screen is showing
+        except:
+            pass
         ts = self.app.transfer_screen()
         if ts is not None and ts.visible():
             return 0
@@ -228,6 +234,8 @@ class Hub:
 
     def set_menu(self):
         a = self.app
+        if not self.visible():
+            return  # the transfer screen or a picker owns the menu now
         menu = []
         if a.client is not None:
             menu.append((u"Cancel sending", a.cancel_send))
@@ -373,7 +381,9 @@ class Hub:
             x = hb * 2 / 3 + hb / 3
         else:
             x = hb / 3
-        c.text((x + 4, hb / 2 + 6), clip(title, (w - x - hb * 2) / 8), fill=H_FG, font="title")
+        th = text_h(c, "title", 14)
+        c.text((x + 4, hb / 2 + th / 2 - 2), fit(c, title, w - x - hb - 8, "title", 8),
+               fill=H_FG, font="title")
         return hb
 
     def button(self, c, rect, label, filled, kind, arg=None):
@@ -384,7 +394,9 @@ class Hub:
         else:
             draw_card(c, x1, y1, x2, y2, H_LINE, H_OFF)
             fg = H_FG
-        h_center_text(c, (x1 + x2) / 2, (y1 + y2) / 2 + 5, label, fg, "title", 8)
+        th = text_h(c, "title", 14)
+        h_center_text(c, (x1 + x2) / 2, (y1 + y2) / 2 + th / 2 - 2, label, fg, "title", 8,
+                      x2 - x1 - 8)
         self.add(kind, arg, rect)
 
     # -- hub
@@ -395,6 +407,8 @@ class Hub:
             return u"Not receiving"
         if a.server is None:
             return u"Starting..."
+        if a.cfg.get("web"):
+            return u"Receiving + browser"
         return u"Receiving"
 
     def draw_hub(self, c, w, h):
@@ -414,15 +428,16 @@ class Hub:
         hint = self.msg
         if not hint:
             if a.peers:
-                hint = u"Tap a device to send. You are \"%s\"" % a.cfg["alias"]
+                hint = u"Tap a device to send"
             else:
                 hint = u"No devices yet. Scan, or add by IP."
-        c.text((pad, by1 - 7), clip(hint, (w - 2 * pad) / 6), fill=H_SUB, font="dense")
+        lh = text_h(c, "dense", 12)
+        h_center_text(c, w / 2, by1 - lh / 2, hint, H_SUB, "dense", 6, w - 2 * pad)
         mid = w / 2
         self.button(c, (pad, by1, mid - 4, by1 + bh), u"Scan", 0, "scan")
         self.button(c, (mid + 4, by1, w - pad, by1 + bh), u"Add by IP", 0, "ip")
         top = hb + 2
-        bottom = by1 - 20
+        bottom = by1 - lh * 2
         ah = bottom - top
         cx = w / 2
         cy = (top + bottom) / 2
@@ -436,8 +451,10 @@ class Hub:
         if r0 < 16:
             r0 = 16
         c.ellipse((cx - r0, cy - r0, cx + r0, cy + r0), fill=H_FG)
-        h_center_text(c, cx, cy + 4, a.cfg["alias"], H_BG, "dense", 6)
-        h_center_text(c, cx, cy + r0 + 14, self.status_text(), H_ACC, "dense", 6)
+        tt = text_h(c, "title", 14)
+        h_center_text(c, cx, cy + tt / 2 - 2, u"ME", H_BG, "title", 8, r0 * 2)
+        h_center_text(c, cx, cy + r0 + lh + 2, a.cfg["alias"], H_FG, "dense", 6, w * 3 / 4)
+        h_center_text(c, cx, cy + r0 + lh * 2 + 6, self.status_text(), H_ACC, "dense", 6, w * 3 / 4)
         # nearby devices in fixed slots
         rb = w / 10
         if ah / 9 < rb:
@@ -471,14 +488,20 @@ class Hub:
             sub = to_u(peer.get("deviceModel") or peer["ip"])
         e = (x - rb, y - rb, x + rb, y + rb)
         c.ellipse(e, fill=col)
-        h_center_text(c, x, y + 7, name[:1].upper(), H_FG, "title", 8)
-        chars = (rb * 2 + 16) / 6
-        h_center_text(c, x, y + rb + 14, clip(name, chars), H_FG, "dense", 6)
-        h_center_text(c, x, y + rb + 28, clip(sub, chars), H_SUB, "dense", 6)
+        tt = text_h(c, "title", 14)
+        lh = text_h(c, "dense", 12)
+        h_center_text(c, x, y + tt / 2 - 2, name[:1].upper(), H_FG, "title", 8, rb * 2)
+        mw = w * 2 / 5
+        if mw > 2 * x - 4:
+            mw = 2 * x - 4
+        if mw > 2 * (w - x) - 4:
+            mw = 2 * (w - x) - 4
+        h_center_text(c, x, y + rb + lh + 2, name, H_FG, "dense", 6, mw)
+        h_center_text(c, x, y + rb + lh * 2 + 6, sub, H_SUB, "dense", 6, mw)
         kind = "peer"
         if peer is None:
             kind = "more"
-        self.add(kind, peer, (x - rb - 8, y - rb, x + rb + 8, y + rb + 32), e)
+        self.add(kind, peer, (x - rb - 8, y - rb, x + rb + 8, y + rb + lh * 2 + 8), e)
 
     # -- device
 
@@ -508,7 +531,7 @@ class Hub:
         line = to_u(dev["ip"]) + u":%d" % dev["port"]
         if dev.get("deviceModel"):
             line = line + u"  " + to_u(dev["deviceModel"])
-        c.text((m, h - m - 2), clip(line, (w - 2 * m) / 6), fill=H_SUB, font="dense")
+        c.text((m, h - m - 2), fit(c, line, w - 2 * m, "dense"), fill=H_SUB, font="dense")
 
     # -- incoming
 
@@ -522,37 +545,146 @@ class Hub:
         m = w / 15
         if m < 10:
             m = 10
-        y = h / 12 + 10
-        c.text((m, y), u"Incoming", fill=H_SUB, font="dense")
-        y = y + h / 20 + 8
-        cols = (w - 2 * m) / 8
-        for line in wrap_text(inc["dev"]["alias"] + u" wants to send", cols)[:3]:
-            c.text((m, y), line, fill=H_FG, font="title")
-            y = y + h / 22 + 8
-        y = y + 4
-        c.text((m, y), u"%d file(s), %s" % (inc["count"], human_size(inc["total"])),
-               fill=H_FG, font="dense")
-        y = y + h / 24 + 10
-        names = inc["names"]
-        draw_card(c, m, y, w - m, y + (len(names) + 1) * (h / 28 + 6), H_LINE, H_CARD)
-        ly = y + h / 28 + 2
-        for nm in names:
-            c.text((m + 8, ly), clip(nm, (w - 2 * m - 16) / 6), fill=H_FG, font="dense")
-            ly = ly + h / 28 + 6
-        if inc["count"] > len(names):
-            c.text((m + 8, ly), u"+ %d more" % (inc["count"] - len(names)), fill=H_SUB,
-                   font="dense")
-        where = to_u(a.cfg["savedir"])
-        if a.cfg["sort"]:
-            where = where + u" (sorted)"
-        c.text((m, h - h / 4 - 10), clip(u"Saves to " + where, (w - 2 * m) / 6), fill=H_SUB,
-               font="dense")
+        lh = text_h(c, "dense", 12) + 6
+        th = text_h(c, "title", 14) + 8
         bh = h / 10
         if bh < 30:
             bh = 30
-        self.button(c, (m, h - h / 4, w - m, h - h / 4 + bh), u"Accept", 1, "accept")
-        self.button(c, (m, h - h / 4 + bh + 10, w - m, h - h / 4 + bh * 2 + 10), u"Decline", 0,
-                    "decline")
+        by = h - m - bh * 2 - 10
+        y = h / 12 + lh
+        c.text((m, y), u"Incoming", fill=H_SUB, font="dense")
+        y = y + th
+        for line in wrap_px(c, inc["dev"]["alias"] + u" wants to send", w - 2 * m, "title", 8)[:3]:
+            c.text((m, y), line, fill=H_FG, font="title")
+            y = y + th
+        c.text((m, y), u"%d file(s), %s" % (inc["count"], human_size(inc["total"])),
+               fill=H_FG, font="dense")
+        y = y + lh
+        names = inc["names"]
+        rows = len(names)
+        if inc["count"] > rows:
+            rows = rows + 1
+        room = (by - lh * 2 - 16 - y) / lh
+        if rows > room:
+            rows = room
+        if rows > 0:
+            draw_card(c, m, y, w - m, y + rows * lh + 10, H_LINE, H_CARD)
+            ly = y + lh + 2
+            k = 0
+            for nm in names:
+                if k >= rows - (inc["count"] > len(names)):
+                    break
+                c.text((m + 8, ly), fit(c, nm, w - 2 * m - 16, "dense"), fill=H_FG, font="dense")
+                ly = ly + lh
+                k = k + 1
+            if inc["count"] > k:
+                c.text((m + 8, ly), u"+ %d more" % (inc["count"] - k), fill=H_SUB, font="dense")
+        where = to_u(a.cfg["savedir"])
+        if a.cfg["sort"]:
+            where = where + u" (sorted)"
+        sl = wrap_px(c, u"Saves to " + where, w - 2 * m, "dense")[:2]
+        sy = by - 10 - (len(sl) - 1) * lh
+        for t in sl:
+            c.text((m, sy), t, fill=H_SUB, font="dense")
+            sy = sy + lh
+        self.button(c, (m, by, w - m, by + bh), u"Accept", 1, "accept")
+        self.button(c, (m, by + bh + 10, w - m, by + bh * 2 + 10), u"Decline", 0, "decline")
+
+
+class TextPage:
+    """Read-only text on a canvas: drag or up/down to scroll, Back returns."""
+    def __init__(self, app, title, text):
+        self.app = app
+        self.title = to_u(title)
+        self.text = to_u(text)
+        self.top = 0
+        self.lines = None
+        self.canvas = None
+        self.y0 = None
+        self.down = getattr(key_codes, "EButton1Down", None)
+        self.up = getattr(key_codes, "EButton1Up", None)
+        self.drag = getattr(key_codes, "EDrag", None)
+
+    def show(self):
+        a = appuifw.app
+        try:
+            a.set_tabs([], None)
+        except:
+            pass
+        cb = None
+        if self.down is not None:
+            cb = self.on_event
+        try:
+            self.canvas = appuifw.Canvas(redraw_callback=self.redraw, event_callback=cb)
+        except:
+            self.canvas = appuifw.Canvas(redraw_callback=self.redraw)
+        c = self.canvas
+        c.bind(key_codes.EKeyUpArrow, lambda self=self: self.scroll(-3))
+        c.bind(key_codes.EKeyDownArrow, lambda self=self: self.scroll(3))
+        a.body = c
+        a.title = self.title
+        a.menu = [(u"Back", self.close)]
+        a.exit_key_handler = self.close
+        self.redraw(None)
+
+    def close(self):
+        self.canvas = None
+        self.app.restore_main()
+
+    def scroll(self, n):
+        self.top = self.top + n
+        self.redraw(None)
+
+    def on_event(self, ev):
+        try:
+            t = ev["type"]
+            y = ev["pos"][1]
+            if t == self.down:
+                self.y0 = y
+            elif (t == self.drag or t == self.up) and self.y0 is not None:
+                lh = text_h(self.canvas, "dense", 12) + 8
+                n = (self.y0 - y) / lh
+                if n:
+                    self.y0 = self.y0 - n * lh
+                    self.scroll(n)
+                if t == self.up:
+                    self.y0 = None
+        except:
+            pass
+
+    def redraw(self, rect):
+        c = self.canvas
+        if c is None:
+            return
+        try:
+            w, h = c.size
+            m = 12
+            lh = text_h(c, "dense", 12) + 8
+            if self.lines is None:
+                self.lines = wrap_px(c, self.text, w - 2 * m - 6, "dense")
+            c.clear(H_BG)
+            hb = h_bar(h)
+            th = text_h(c, "title", 14)
+            c.text((m, hb / 2 + th / 2 - 2), fit(c, self.title, w - 2 * m, "title", 8),
+                   fill=H_FG, font="title")
+            c.line((0, hb, w, hb), outline=H_LINE)
+            rows = (h - hb - m) / lh
+            n = len(self.lines)
+            if self.top > n - rows:
+                self.top = n - rows
+            if self.top < 0:
+                self.top = 0
+            y = hb + lh + 2
+            for line in self.lines[self.top:self.top + rows]:
+                c.text((m, y), line, fill=H_FG, font="dense")
+                y = y + lh
+            if n > rows:
+                span = h - hb - 8
+                tl = span * rows / n
+                ty = hb + 4 + (span - tl) * self.top / (n - rows)
+                c.rectangle((w - 4, ty, w - 1, ty + tl), fill=H_SUB)
+        except:
+            self.app.log(u"text page: " + err_text())
 
 
 def h_bar(h):

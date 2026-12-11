@@ -3,13 +3,15 @@
 # appuifw, e32, key_codes, to_u, human_size, human_duration, clip, err_text.
 import time
 
-BLUE = 0x146EDC
-LIGHT = 0xEEF3FA
-TEXT = 0x202020
-GREY = 0x7A8CA5
-WHITE = 0xFFFFFF
-GREEN = 0x1E9E4A
-RED = 0xD03030
+# same palette as the device hub
+T_BLUE = 0x5B8CFF
+T_LIGHT = 0x1F2433
+T_TEXT = 0xEEF1FB
+T_GREY = 0x8A90A8
+T_WHITE = 0xFFFFFF
+T_BG = 0x000000
+T_GREEN = 0x10B981
+T_RED = 0xEF4444
 
 
 def wrap_text(s, n):
@@ -224,7 +226,7 @@ class TransferScreen:
         else:
             pts = [(x + 9, y + 20), (x + 18, y + 11), (x + 12, y + 11), (x + 12, y),
                    (x + 6, y), (x + 6, y + 11), (x, y + 11)]
-        c.polygon(pts, fill=WHITE, outline=WHITE)
+        c.polygon(pts, fill=T_WHITE, outline=T_WHITE)
 
     def hint(self, keys, touch):
         if getattr(self.app, "touch", 0):
@@ -233,83 +235,85 @@ class TransferScreen:
 
     def draw(self, c):
         w, h = self.size()
-        cols = (w - 16) / 6
-        c.clear(WHITE)
-        # header band
-        c.rectangle((0, 0, w, 34), fill=BLUE)
-        self.arrow(c, 8, 7, self.kind == "send")
+        m = 10
+        lh = text_h(c, "dense", 12) + 8
+        th = text_h(c, "title", 14)
+        c.clear(T_BG)
+        hb = th + 20
+        if hb < 34:
+            hb = 34
+        self.arrow(c, m, (hb - 20) / 2, self.kind == "send")
         if self.kind == "send":
             title = u"Sending to " + self.peer
         else:
             title = u"Receiving from " + self.peer
-        c.text((34, 23), clip(title, (w - 40) / 7), fill=WHITE, font="title")
+        c.text((m + 26, hb / 2 + th / 2 - 2), fit(c, title, w - m * 2 - 26, "title", 7),
+               fill=T_TEXT, font="title")
+        c.line((0, hb, w, hb), outline=T_LIGHT)
         if self.state == "done":
-            self.draw_result(c, w, h, cols)
+            self.draw_result(c, w, h, hb, lh)
             return
-        y = 56
+        y = hb + lh + 10
         name = self.name or u"Waiting..."
-        c.text((8, y), clip(name, cols), fill=TEXT, font="dense")
-        y = y + 16
+        c.text((m, y), fit(c, name, w - 2 * m, "dense"), fill=T_TEXT, font="dense")
+        y = y + lh
         if self.nfiles > 1:
             n = self.fileno
             if n < 1:
                 n = 1
-            c.text((8, y), u"File %d of %d" % (n, self.nfiles), fill=GREY, font="dense")
-        y = y + 12
+            c.text((m, y), u"File %d of %d" % (n, self.nfiles), fill=T_GREY, font="dense")
+            y = y + lh
         # progress bar
-        bx1 = 8
-        bx2 = w - 8
+        bx1 = m
+        bx2 = w - m
         by1 = y
-        by2 = y + 22
-        c.rectangle((bx1, by1, bx2, by2), outline=BLUE, fill=LIGHT)
-        c.rectangle((bx1 + 1, by1 - 1, bx2 - 1, by1), outline=WHITE)  # soften corners
+        by2 = y + lh + 6
+        draw_card(c, bx1, by1, bx2, by2, T_LIGHT, T_LIGHT)
         if self.total:
             pct = int(self.done * 100 / self.total)
             if pct > 100:
                 pct = 100
-            fw = int((bx2 - bx1 - 4) * pct / 100)
-            if fw > 0:
-                c.rectangle((bx1 + 2, by1 + 2, bx1 + 2 + fw, by2 - 2), fill=BLUE)
-            label = u"%d%%" % pct
-            col = TEXT
-            if pct >= 50:
-                col = WHITE
-            c.text(((bx1 + bx2) / 2 - 10, by2 - 6), label, fill=col, font="dense")
+            fw = int((bx2 - bx1) * pct / 100)
+            if fw > 4:
+                draw_card(c, bx1, by1, bx1 + fw, by2, T_BLUE, T_BLUE)
+            ctext(c, (bx1 + bx2) / 2, (by1 + by2) / 2 + text_h(c, "dense", 12) / 2 - 2,
+                  u"%d%%" % pct, T_TEXT, "dense", bx2 - bx1)
         else:
             # indeterminate: a moving stripe
             self.tick = (self.tick + 1) % 8
             sw = (bx2 - bx1) / 4
-            sx = bx1 + 2 + ((bx2 - bx1 - sw - 4) * self.tick) / 7
-            c.rectangle((sx, by1 + 2, sx + sw, by2 - 2), fill=BLUE)
-        y = by2 + 18
+            sx = bx1 + ((bx2 - bx1 - sw) * self.tick) / 7
+            draw_card(c, sx, by1, sx + sw, by2, T_BLUE, T_BLUE)
+        y = by2 + lh + 4
         if self.total:
-            c.text((8, y), human_size(self.done) + u" of " + human_size(self.total),
-                   fill=TEXT, font="dense")
+            c.text((m, y), human_size(self.done) + u" of " + human_size(self.total),
+                   fill=T_TEXT, font="dense")
         else:
-            c.text((8, y), u"Waiting...", fill=GREY, font="dense")
-        y = y + 16
+            c.text((m, y), u"Waiting for the other device...", fill=T_GREY, font="dense")
+        y = y + lh
         sp = self.speed_text()
         if sp:
-            c.text((8, y), sp, fill=TEXT, font="dense")
-        # footer hint
-        c.rectangle((0, h - 18, w, h), fill=LIGHT)
-        c.text((6, h - 5), clip(self.hint(u"Options: Cancel   Right: Hide",
-                              u"Options: Cancel   Back: Hide"), cols), fill=GREY,
-               font="dense")
+            c.text((m, y), fit(c, sp, w - 2 * m, "dense"), fill=T_GREY, font="dense")
+        ctext(c, w / 2, h - m, self.hint(u"Options: Cancel   Right: Hide",
+              u"Menu: Cancel    Back: Hide"), T_GREY, "dense", w - 2 * m)
 
-    def draw_result(self, c, w, h, cols):
+    def draw_result(self, c, w, h, hb, lh):
         cx = w / 2
-        cy = 70
+        r = w / 9
+        if r < 22:
+            r = 22
+        cy = hb + r + 30
+        k = r / 2
         if self.ok:
-            c.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=GREEN)
-            c.line([(cx - 11, cy), (cx - 3, cy + 9), (cx + 12, cy - 9)], outline=WHITE, width=5)
+            c.ellipse((cx - r, cy - r, cx + r, cy + r), fill=T_GREEN)
+            c.line([(cx - k, cy), (cx - k / 3, cy + k * 2 / 3), (cx + k, cy - k * 2 / 3)],
+                   outline=T_WHITE, width=5)
         else:
-            c.ellipse((cx - 22, cy - 22, cx + 22, cy + 22), fill=RED)
-            c.line([(cx - 9, cy - 9), (cx + 9, cy + 9)], outline=WHITE, width=5)
-            c.line([(cx - 9, cy + 9), (cx + 9, cy - 9)], outline=WHITE, width=5)
-        y = cy + 40
-        for line in wrap_text(self.result, cols)[:5]:
-            c.text((8, y), line, fill=TEXT, font="dense")
-            y = y + 15
-        c.rectangle((0, h - 18, w, h), fill=LIGHT)
-        c.text((6, h - 5), self.hint(u"Centre: OK", u"Options: OK"), fill=GREY, font="dense")
+            c.ellipse((cx - r, cy - r, cx + r, cy + r), fill=T_RED)
+            c.line([(cx - k, cy - k), (cx + k, cy + k)], outline=T_WHITE, width=5)
+            c.line([(cx - k, cy + k), (cx + k, cy - k)], outline=T_WHITE, width=5)
+        y = cy + r + lh + 10
+        for line in wrap_px(c, self.result, w - 20, "dense")[:(h - y - lh * 2) / lh]:
+            ctext(c, cx, y, line, T_TEXT, "dense", w - 20)
+            y = y + lh
+        ctext(c, cx, h - 10, self.hint(u"Centre: OK", u"Tap Back or wait"), T_GREY, "dense", w - 20)

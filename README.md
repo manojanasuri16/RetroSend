@@ -1,21 +1,21 @@
 # RetroSend
 
-Send and receive photos, videos, music, any file and text messages between an **old Nokia phone** (S60 3rd Edition: N79, N82, N95, E71, 6120 and others; also the touch-screen Nokia 808 PureView, untested) and the **[LocalSend](https://localsend.org) app** on Android, iPhone, Windows, macOS or Linux, over Wi-Fi.
+Send and receive photos, videos, music, any file and text messages between an **old Nokia phone** (S60 3rd Edition such as the N79 and N82, and the touch-screen Nokia 808 PureView) and the **[LocalSend](https://localsend.org) app** on Android, iPhone, Windows, macOS or Linux, over Wi-Fi.
 
 RetroSend speaks the LocalSend v2 protocol, so the other device just runs the normal LocalSend app. No cable, no Bluetooth pairing and no PC in between.
 
 | | |
 |---|---|
-| **Phones** | Nokia N79 (tested on hardware), N82 (FP1, made to work, not re-tested each release) and Nokia 808 PureView (**untested on hardware**) |
+| **Phones** | Nokia N79 (tested on hardware), N82 (FP1, made to work, not re-tested each release) and Nokia 808 PureView (Belle, tested on hardware with the PyS60 2.0 build since 1.4.2) |
 | **Other side** | LocalSend on any platform, with **Encryption turned off** |
 | **Network** | Both devices on the same Wi-Fi |
 | **Install** | Phone memory or memory card (tested on the N79 from the memory card) |
 
 ---
 
-## Nokia 808 PureView (Belle): untested
+## Nokia 808 PureView (Belle)
 
-**The 808 and the PyS60 2.0 build have not been tested on real hardware.** They are built from the code and the PyS60 sources only.
+Since 1.4.2 the PyS60 2.0 build is tested on a real 808 (Belle FP2): sending, receiving, accept/decline, cancel, browser sharing, settings and help pages all work over Wi-Fi. Installed on E: (mass memory) with Python for S60 2.0.
 
 - `RetroSend-<version>.sis` needs Python for S60 **1.4.5**. That version sends no touch events, so on a touch phone use the keys, the centre key and the **Options** menu. Touch screens pick files from the phone's own lists (no thumbnails).
 - `RetroSend-<version>-pys60-2.0.sis` needs the **Python for S60 2.0** runtime (Python 2.5, plus PIPS/Open C) and **touch works** there: tap a device, then a tile.
@@ -63,7 +63,7 @@ RetroSend speaks the LocalSend v2 protocol, so the other device just runs the no
 ## S60 3rd Edition FP1 phones
 
 RetroSend runs on S60 3rd Edition FP1 phones (Symbian OS 9.2) as well as FP2:
-that includes the **Nokia N82**, the N95 and the other FP1 models. The Python
+that includes the **Nokia N82** and the other FP1 models. The Python
 app and the memory-card helper use nothing that FP1 lacks, so the same `.sis`
 installs and runs on both.
 
@@ -195,7 +195,7 @@ sh pys60/tests/run.sh          # Python 2.2 syntax check + protocol, locate, med
 PYS60=2 sh pys60/build_sis.sh  # -> pys60/dist/RetroSend_pys60_2.sis
 ```
 
-This needs third-party files (the 2.0 runtime, PIPS and the `python_ui.exe` stub) in `tools/pys60-2.0/dl/` and `templates/`. They are **not in git**; sources and sha256 are in [tools/pys60-2.0/README.md](tools/pys60-2.0/README.md). Result is untested on hardware.
+This needs third-party files (the 2.0 runtime, PIPS and the `python_ui.exe` stub) in `tools/pys60-2.0/dl/` and `templates/`. They are **not in git**; sources and sha256 are in [tools/pys60-2.0/README.md](tools/pys60-2.0/README.md). Tested on a Nokia 808 since 1.4.2.
 
 `pys60/build_sis.sh` creates a self-signed certificate in `pys60/cert/` on first run. It's valid 2008-2037; see the install notes for why. Keep the key private: it's in `.gitignore`.
 
